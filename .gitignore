@@ -62,3 +62,7 @@ Thumbs.db
 
 # ---- 과제 제출 문서 (개발과 무관) ----
 docs/proposal.md
+docs/result_report.md
+*.hwp
+*.hwpx
+test_videos/
