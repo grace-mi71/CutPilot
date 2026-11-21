@@ -99,9 +99,11 @@ def execute(
         targets = resolve_selector(reframe_op.selector, tracks)
         if not targets:
             raise ValueError(f"reframe subject {subject_id} resolved to nothing")
-        subject_boxes = boxes.get(targets[0].id)
-        if subject_boxes is None:
+        sources = [boxes[t.id] for t in targets if t.id in boxes]
+        if not sources:
             raise ValueError(f"no boxes for reframe subject {targets[0].id}")
+        subject_boxes = reframe.merge_tracks(sources)
+        switches = reframe.track_switches(sources)
 
         ratio = reframe.parse_aspect_ratio(reframe_op.aspect_ratio or "9:16")
         size = reframe.crop_size_for(frame_w, frame_h, ratio)
@@ -115,6 +117,7 @@ def execute(
             duration=asset.duration,
             fps=fps,
             window_seconds=smoothing_window,
+            breaks=switches,
         )
 
     # -- resolve each privacy op once, not per frame -----------------------

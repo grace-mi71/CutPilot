@@ -99,8 +99,13 @@ export default function Editor({ textOnly = false }: { textOnly?: boolean }) {
       spec: !!reply.spec && !reply.question,
     });
     if (reply.question) {
-      seek(reply.question.seek_t ?? reply.confirmation?.keyframe_t);
-      if (reply.question.operation_index != null) setSelectedRow(reply.question.operation_index);
+      // Move the preview only when the question is about something on screen:
+      // a person to pick or confirm, or a gap at a known time. A crop warning
+      // has no moment of its own, and jumping away loses the user's place.
+      const pointing = reply.question.kind === "choose" || reply.question.kind === "confirm";
+      if (reply.question.seek_t != null) seek(reply.question.seek_t);
+      else if (pointing) seek(reply.confirmation?.keyframe_t);
+      if (pointing && reply.question.operation_index != null) setSelectedRow(reply.question.operation_index);
     }
   }
 
@@ -176,7 +181,10 @@ export default function Editor({ textOnly = false }: { textOnly?: boolean }) {
       return;
     }
     const q = question;
-    const index = q?.operation_index ?? (confirmation?.plan.operations.length ? selectedRow : null);
+    // Only "which one?" / "is it this one?" are answered by pointing at someone;
+    // with a warning open, a click still edits the row the user selected.
+    const pointing = q?.kind === "choose" || q?.kind === "confirm";
+    const index = (pointing ? q?.operation_index : null) ?? (confirmation?.plan.operations.length ? selectedRow : null);
     if (index == null) {
       setInput(old => `${old}${trackId} `);
       return;

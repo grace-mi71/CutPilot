@@ -342,3 +342,40 @@ class TestFailures:
         model.failure = LLMQuotaExhausted("quota", resets_in=20 * 3600)
         reply = session_for(model).say("모자이크")
         assert "20시간" in reply.text
+
+
+def reframe(*phrases: str) -> dict:
+    return {
+        "operations": [
+            {
+                "op": "REFRAME",
+                "selector": {
+                    "kind": "person", "include_phrases": list(phrases), "exclude_phrases": [],
+                },  # fmt: skip
+                "time_range": {"start": None, "end": None},
+                "aspect_ratio": "9:16",
+            }
+        ]
+    }
+
+
+class TestReframeAcrossShots:
+    """person_03 is off screen 4-6s, so a track there is never at the same time."""
+
+    def test_click_on_someone_on_screen_together_switches(self, session_for):
+        session = session_for(Model(reframe("person_01")))
+        session.say("person_01 중심으로 세로로")
+        session.toggle(0, "person_02")
+        assert session.plan.operations[0].selector.include == ["person_02"]
+
+    def test_click_on_a_track_from_another_time_links_it(self, session_for):
+        from cutpilot.schemas.track import Segment, Track
+
+        later = Track(id="person_09", kind="person", segments=[Segment(start=4.0, end=6.0)])
+        session = session_for(Model(reframe("person_03")))
+        session.tracks.append(later)
+        session.say("person_03 중심으로 세로로")
+        session.toggle(0, "person_09")
+        assert session.plan.operations[0].selector.include == ["person_03", "person_09"]
+        session.toggle(0, "person_09")
+        assert session.plan.operations[0].selector.include == ["person_03"]

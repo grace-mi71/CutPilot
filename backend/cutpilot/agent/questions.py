@@ -237,7 +237,11 @@ def build_spec(
             continue
         label = OP_LABEL[op.op] + (f" {op.aspect_ratio}" if op.aspect_ratio else "")
         kind = KIND_LABEL.get(op.selector.kind, op.selector.kind)
-        targets = [t.id for t in resolve_selector(op.selector, tracks)]
+        # A face is shown as its person: "person_03 (안경 쓴 남자)" means
+        # something to the user, "face_03" does not. The kind label says "얼굴".
+        targets = list(
+            dict.fromkeys(t.parent_id or t.id for t in resolve_selector(op.selector, tracks))
+        )
         excluded = [i for i in op.selector.exclude if not is_unresolved(i)]
         time = op.time_range.describe(duration)
         steps.append(
@@ -251,7 +255,11 @@ def build_spec(
             )  # fmt: skip
         )
         if op.op == "REFRAME":
-            who = f"기준 인물 {_named(targets[0], names)}" if targets else "기준 인물 없음"
+            who = (
+                "기준 인물 " + " → ".join(_named(i, names) for i in targets)
+                if targets
+                else "기준 인물 없음"
+            )
         elif op.selector.include:
             who = f"{kind}: " + ", ".join(_named(i, names) for i in targets)
         else:

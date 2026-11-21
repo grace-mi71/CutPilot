@@ -198,11 +198,12 @@ def _reframe_windows(plan: EditPlan, asset: VideoAsset, tracks, boxes) -> list[B
     op = plan.reframe
     if op is None:
         return []
-    subject = resolve_selector(op.selector, tracks)
-    if not subject or subject[0].id not in boxes:
+    sources = [boxes[t.id] for t in resolve_selector(op.selector, tracks) if t.id in boxes]
+    if not sources:
         return []
     return reframe_geometry.crop_trajectory(
-        boxes[subject[0].id],
+        reframe_geometry.merge_tracks(sources),
+        breaks=reframe_geometry.track_switches(sources),
         source_w=asset.width,
         source_h=asset.height,
         target_ratio=reframe_geometry.parse_aspect_ratio(op.aspect_ratio or "9:16"),

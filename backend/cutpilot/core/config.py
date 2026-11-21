@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     face_model: str = "yolo11n-face.pt"
     plate_model: str = "yolo11n-plate.pt"
     detect_confidence: float = 0.35
+    split_tracks_at_cuts: bool = True
+    """Split tracks at hard cuts (vision/shots.py). Without it, an edited film
+    hands one person's id to someone else in the next shot."""
+
     estimate_faces: bool = True
     """Give every person a face track estimated from the top of their box
     (vision/heads.py) while no face detector is installed. Without it, any

@@ -529,10 +529,7 @@ class EditSession:
             # Pointing at someone while a choice is open answers it.
             return self.choose(operation_index, [track_id])
         if op.op == "REFRAME":
-            # A reframe follows one person: clicking another switches to them.
-            self._update_selector(operation_index, include=[track_id])
-            self.decisions.append(f"{operation_index + 1}번 작업 기준 인물 → {track_id}")
-            return self._after_click("toggle", f"{operation_index + 1}: {track_id}")
+            return self._toggle_subject(operation_index, op, track_id)
 
         include, exclude = list(op.selector.include), list(op.selector.exclude)
         if not include:  # whole kind: the click spares or un-spares one
@@ -552,6 +549,37 @@ class EditSession:
 
         self._update_selector(operation_index, include=include, exclude=exclude)
         return self._after_click("toggle", f"{operation_index + 1}: {track_id}")
+
+    def _toggle_subject(self, operation_index: int, op: Operation, track_id: str) -> Reply:
+        """A click on a reframe: the crop follows one person, who in an edited
+        film is a different track in every shot.
+
+        Clicking someone on screen at the same time as the current subject
+        means "follow this one instead". Clicking someone in another shot means
+        "and here it is the same person" -- the crop follows each track in
+        turn. Clicking a linked track again unlinks it.
+        """
+        subjects = list(op.selector.include)
+        by_id = {t.id: t for t in self.tracks}
+        step = f"{operation_index + 1}번 작업"
+        if track_id in subjects and len(subjects) > 1:
+            subjects.remove(track_id)
+            decision = f"{step} 기준 인물에서 {track_id} 제외"
+        elif track_id in subjects:
+            raise ValueError(
+                "마지막 기준 인물은 해제할 수 없습니다. 다른 사람을 클릭해 바꿔 주세요."
+            )
+        elif any(_overlaps(by_id[track_id], by_id[s]) for s in subjects if s in by_id):
+            subjects = [track_id]
+            decision = f"{step} 기준 인물 → {track_id}"
+        else:
+            subjects.append(track_id)
+            decision = f"{step} 기준 인물을 {track_id} 장면에서도 이어서 따라감"
+        self._update_selector(operation_index, include=subjects)
+        self.decisions.append(decision)
+        return self._after_click(
+            "toggle", f"{operation_index + 1}: {track_id}", lead=f"알겠습니다: {decision}."
+        )
 
     def set_time_range(self, operation_index: int, start: float | None, end: float | None) -> Reply:
         self._operation(operation_index)
@@ -804,6 +832,11 @@ class EditSession:
     def _log(self, kind: EventKind, detail: str, calls_before: int | None = None) -> None:
         calls = 0 if calls_before is None else self.provider.calls - calls_before
         self.events.append(SessionEvent(kind=kind, detail=detail, llm_calls=calls))
+
+
+def _overlaps(a: Track, b: Track) -> bool:
+    """Whether two tracks are on screen at the same time (so not one person)."""
+    return any(sa.overlap(sb.start, sb.end) for sa in a.segments for sb in b.segments)
 
 
 def _error_text(exc: LLMError) -> str:

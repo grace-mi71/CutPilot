@@ -107,8 +107,10 @@ class Operation(BaseModel):
         if self.op == "REFRAME":
             if self.aspect_ratio is None:
                 raise ValueError("REFRAME requires aspect_ratio")
-            if len(self.selector.include) != 1:
-                raise ValueError("REFRAME follows exactly one subject")
+            if not self.selector.include:
+                # One person -- but in an edited film one person is several
+                # tracks, one per shot, followed one after another.
+                raise ValueError("REFRAME needs a subject to follow")
         return self
 
     @property

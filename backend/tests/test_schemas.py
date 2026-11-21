@@ -162,13 +162,18 @@ class TestOperation:
         with pytest.raises(ValidationError, match="aspect_ratio"):
             Operation(op="REFRAME", selector=Selector(kind="person", include=["person_02"]))
 
-    def test_reframe_follows_exactly_one_subject(self):
-        with pytest.raises(ValidationError, match="one subject"):
-            Operation(
-                op="REFRAME",
-                selector=Selector(kind="person", include=["person_02", "person_03"]),
-                aspect_ratio="9:16",
-            )
+    def test_reframe_needs_a_subject(self):
+        with pytest.raises(ValidationError, match="subject"):
+            Operation(op="REFRAME", selector=Selector(kind="person"), aspect_ratio="9:16")
+
+    def test_reframe_may_follow_one_person_across_shots(self):
+        """One person, one track per shot: several ids are allowed."""
+        op = Operation(
+            op="REFRAME",
+            selector=Selector(kind="person", include=["person_02", "person_05"]),
+            aspect_ratio="9:16",
+        )
+        assert op.selector.include == ["person_02", "person_05"]
 
     def test_blur_defaults_to_whole_kind_and_whole_video(self):
         op = Operation(op="BLUR", selector=Selector(kind="face"))

@@ -81,6 +81,7 @@ def smooth(
     *,
     fps: float,
     window_seconds: float = 1.0,
+    start: tuple[float, float] | None = None,
 ) -> list[tuple[float, float]]:
     """Moving average over the trajectory, holding through gaps.
 
@@ -91,7 +92,7 @@ def smooth(
     if not centres:
         return []
 
-    first = next((c for c in centres if c is not None), (0.5, 0.5))
+    first = next((c for c in centres if c is not None), start or (0.5, 0.5))
     filled: list[tuple[float, float]] = []
     last = first
     for centre in centres:
@@ -123,6 +124,24 @@ def window_at(centre: tuple[float, float], size: CropSize) -> Box:
     return Box(x=x, y=y, w=size.w, h=size.h)
 
 
+def track_switches(sources: list[TrackBoxes]) -> list[float]:
+    """Times the subject's path moves to another track (a new shot)."""
+    starts = sorted(s.boxes[0].t for s in sources if s.boxes)
+    return starts[1:]
+
+
+def merge_tracks(sources: list[TrackBoxes]) -> TrackBoxes:
+    """One subject seen as several tracks (one per shot), as a single path.
+
+    The tracks are expected not to overlap in time -- the session only links
+    tracks that do not -- so sorting by time is enough.
+    """
+    if len(sources) == 1:
+        return sources[0]
+    merged = sorted((b for s in sources for b in s.boxes), key=lambda b: b.t)
+    return TrackBoxes(track_id="+".join(s.track_id for s in sources), boxes=merged)
+
+
 def crop_trajectory(
     boxes: TrackBoxes,
     *,
@@ -132,12 +151,23 @@ def crop_trajectory(
     duration: float,
     fps: float,
     window_seconds: float = 1.0,
+    breaks: list[float] | None = None,
 ) -> list[Box]:
-    """Per-frame crop windows for one subject. Index is the frame number."""
+    """Per-frame crop windows for one subject. Index is the frame number.
+
+    `breaks` are cuts where the subject continues as another track. Smoothing
+    restarts at each: averaging across a cut would slide the crop in from
+    where the person stood in the previous shot, for half a second showing
+    whoever stands in between.
+    """
     size = crop_size_for(source_w, source_h, target_ratio)
-    centres = smooth(
-        centre_trajectory(boxes, duration=duration, fps=fps),
-        fps=fps,
-        window_seconds=window_seconds,
-    )
+    raw = centre_trajectory(boxes, duration=duration, fps=fps)
+    cuts = sorted({min(len(raw), max(0, int(round(t * fps)))) for t in breaks or []})
+    centres: list[tuple[float, float]] = []
+    for lo, hi in zip([0, *cuts], [*cuts, len(raw)], strict=True):
+        if hi > lo:
+            centres += smooth(
+                raw[lo:hi], fps=fps, window_seconds=window_seconds,
+                start=centres[-1] if centres else None,
+            )  # fmt: skip
     return [window_at(centre, size) for centre in centres]

@@ -56,6 +56,10 @@ def default_analyzer(settings: Settings) -> Analyzer:
             device=settings.resolved_device(),
             confidence=settings.detect_confidence,
         )
+        if settings.split_tracks_at_cuts:
+            from cutpilot.vision.shots import detect_cuts, split_at_cuts
+
+            analysis = split_at_cuts(analysis, detect_cuts(Path(asset.proxy_path)))
         return asset, analysis
 
     return analyze
