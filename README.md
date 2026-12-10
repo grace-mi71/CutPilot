@@ -7,7 +7,7 @@
 > 도구를 다루는 편집에서, 의도를 말하는 편집으로.
 
 아주대학교 SW중심대학 · 2026-2 미디어프로젝트 8조<br/>
-🏆 **장려상 (공동 3위)**
+🏆 **2026-2 AJOU SOFTCON 장려상 (공동 3위)**
 
 ![Python](https://img.shields.io/badge/Python_3.10-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
